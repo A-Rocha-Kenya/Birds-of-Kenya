@@ -134,10 +134,9 @@ def annotate_earc(comparison, decision_rows):
     return comparison
 
 
-def public_metadata(metadata, manifest, rows, comparison, downloads):
-    gbif_doi = metadata["gbif"]["doi"].strip()
-    citation = metadata["document"]["recommended_citation"].strip()
+def public_metadata(metadata, manifest, rows, comparison, downloads, draft_notice):
     return {
+        "draft_notice": draft_notice,
         "release": {
             "id": manifest["release_id"],
             "year": manifest["release_id"][1:5],
@@ -157,23 +156,7 @@ def public_metadata(metadata, manifest, rows, comparison, downloads):
         },
         "publication": {
             "title": metadata["document"]["title"],
-            "citation": citation or "Formal publication metadata is being prepared.",
             "publisher": metadata["publisher"]["name"],
-        },
-        "contributors": [
-            {
-                "name": credit["name"],
-                "roles": credit["roles"],
-                "affiliations": credit.get("affiliations", []),
-                "orcid": credit["orcid"],
-            }
-            for credit in metadata["editorial"]["credits"]
-            if credit["type"] == "person"
-        ],
-        "gbif": {
-            "dataset_url": metadata["gbif"]["dataset_url"].strip(),
-            "doi": gbif_doi,
-            "doi_url": f"https://doi.org/{gbif_doi}" if gbif_doi else "",
         },
         "comparison": {
             "from_release": comparison["from_release"],
@@ -330,6 +313,8 @@ def main():
     parser.add_argument("--preview-release", help="explicitly include and activate this draft in the generated site")
     args = parser.parse_args()
     identifier, bundles = load_archive(ROOT, args.preview_release)
+    registry = tomllib.loads((ROOT / "publication/releases.toml").read_text())
+    draft_notice = bool(registry.get("draft_notice", False))
     release, descriptor = bundles[identifier]
     metadata = descriptor["publication"]
     manifest = json.loads((release / "manifest.json").read_text())
@@ -395,7 +380,7 @@ def main():
         copy(PHYLOGENY / "citations.csv", staging / "data" / "phylogeny-citations.csv")
         copy(release / "manifest.json", staging / "data" / "manifest.json")
         catalog = export_archive(staging, identifier, bundles, load_concept_relationships(ROOT))
-        site_metadata = public_metadata(metadata, manifest, rows, comparison, downloads)
+        site_metadata = public_metadata(metadata, manifest, rows, comparison, downloads, draft_notice)
         (staging / "data" / "site.json").write_text(
             json.dumps(site_metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )

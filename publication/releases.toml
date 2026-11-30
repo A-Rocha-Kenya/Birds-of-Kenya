@@ -1,5 +1,7 @@
 # Ordered archive. Changing this setting is the explicit website activation step.
 active_release = "v2026.0"
+# Show the draft banner on every page while the active release is still under review.
+draft_notice = true
 
 [[releases]]
 id = "v2009.0"
